@@ -181,7 +181,17 @@ vector<vector<int>> distanciasTodosConTodos(const GrafoCiudades& g) {
 
 int contarTriangulos(const GrafoCiudades& g) {
     // TODO: implementar
-    return 0;
+    int contador = 0;
+    for(auto& ciudad : g.get_vertices()){
+        vector<string> vecinos = g.get_neighbors(ciudad);
+        for(size_t i = 0; i< vecinos.size() ; i++){
+            for(size_t j = i+1; j < vecinos.size(); j++ ){
+                if(g.edge_exists(vecinos[i],vecinos[j])){
+                    contador++;                }
+            }
+        }
+    }
+    return contador/3;
 }
 
 // ================================================================
@@ -197,7 +207,20 @@ public:
 
 Diametro diametro(const GrafoCiudades& g, const vector<vector<int>>& dist) {
     // TODO: implementar
-    return {0, "", ""};
+    int maximo = 0;
+    size_t mejor_i = 0;
+    size_t mejor_j = 0;
+    vector<string> ciudades = g.get_vertices();
+    for(size_t i = 0; i < dist.size(); i++){
+        for(size_t j = 0; j< dist.size(); j++){
+            if(dist[i][j] != INFINITO && dist[i][j] > maximo){
+                maximo = dist[i][j];
+                mejor_i = i;
+                mejor_j = j;
+            }
+        }
+    }
+    return Diametro{maximo, ciudades[mejor_i], ciudades[mejor_j]};
 }
 
 // ================================================================
