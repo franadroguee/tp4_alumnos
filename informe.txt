@@ -12,7 +12,7 @@ RESUMEN DE RESULTADOS
   Ej. 5  Top 10 por random walks vs. por grado: coinciden 7 de 10. Con
          probabilidad ~ 1/km el resultado cambia mucho (Viedma y Carmen de
          Patagones pasan a liderar).
-  Ej. 6  cercania centrality (Wasserman-Faust): la más central es Venado
+  Ej. 6  centralidad por cercania (Wasserman-Faust): la más central es Venado
          Tuerto (promedio 877 km al resto). Coincidencia con el top 10 de
          random walks: 0 de 10.
 
@@ -235,7 +235,7 @@ Resultados:
   ciudades con visitas parecidas puede cambiar.
 
 ======================================================================
-6. ANÁLISIS LIBRE: cercania CENTRALITY (WASSERMAN-FAUST)
+6. ANÁLISIS LIBRE: centralidad por cercania (WASSERMAN-FAUST)
 ======================================================================
 Pregunta: ¿la ciudad más central según los random walks es también la más
 "cercana" a todas las demás?
