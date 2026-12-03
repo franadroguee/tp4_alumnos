@@ -1,6 +1,6 @@
 TP4 - Análisis de un grafo de ciudades argentinas
 Algoritmos y Estructuras de Datos - IIA - UdeSA
-Integrantes: [COMPLETAR NOMBRES]
+Integrantes: Francisco Adrogue y Luca Chiapasco
 
 ======================================================================
 RESUMEN DE RESULTADOS
