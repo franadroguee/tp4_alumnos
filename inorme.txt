@@ -1,0 +1,324 @@
+TP4 - Análisis de un grafo de ciudades argentinas
+Algoritmos y Estructuras de Datos - IIA - UdeSA
+Integrantes: [COMPLETAR NOMBRES]
+
+======================================================================
+RESUMEN DE RESULTADOS
+======================================================================
+  Ej. 1  4 componentes conexas (tamaños 272, 3, 3 y 1).
+  Ej. 2  Buenos Aires - La Quiaca: 1943 km. Buenos Aires - Ushuaia: sin camino.
+  Ej. 3  2281 triángulos.
+  Ej. 4  Diámetro: 4131 km (La Quiaca - Veintiocho de Noviembre).
+  Ej. 5  Top 10 por random walks vs. por grado: coinciden 7 de 10. Con
+         probabilidad ~ 1/km el resultado cambia mucho (Viedma y Carmen de
+         Patagones pasan a liderar).
+  Ej. 6  cercania centrality (Wasserman-Faust): la más central es Venado
+         Tuerto (promedio 877 km al resto). Coincidencia con el top 10 de
+         random walks: 0 de 10.
+
+======================================================================
+0. CÓMO CORRERLO Y CONDICIONES
+======================================================================
+- Todo el código está en tp4.cpp. El único #include agregado a los que ya
+  venían es <queue> (para la cola del BFS del ejercicio 1).
+- Los random walks usan una semilla fija (42), así que cada corrida imprime
+  exactamente lo mismo.
+- Verificación de memoria: 
+
+==570== 
+==570== HEAP SUMMARY:
+==570==     in use at exit: 0 bytes in 0 blocks
+==570==   total heap usage: 37,254 allocs, 37,254 frees, 3,317,646 bytes allocated
+==570== 
+==570== All heap blocks were freed -- no leaks are possible
+==570== 
+==570== ERROR SUMMARY: 0 errors from 0 contexts (suppressed: 0 from 0)
+rm tp4
+
+A lo largo del codigo, las ciudades se numeran con la
+posición que tienen en g.get_vertices() (orden de ciudades_argentina.csv).
+Como el Graph identifica las ciudades por nombre pero los vectores se indexan
+con enteros, la función auxiliar buscar(ciudades, nombre) traduce nombre ->
+posición con una búsqueda lineal, O(n), sin copiar el vector (a diferencia de
+indiceDe, que copia el vector de vértices en cada llamada). 
+
+======================================================================
+1. COMPONENTES CONEXAS
+======================================================================
+Algoritmo: BFS (queue<string>) desde cada ciudad que todavía no fue visitada;
+cada BFS descubre una componente completa. Se lleva un vector<bool>
+"visitados" indexado por la posición de la ciudad, y se marca al encolar (no
+al desencolar) para que ninguna ciudad entre dos veces a la cola.
+Las ciudades sin rutas (grado 0) quedan como componentes de tamaño 1, porque
+el recorrido externo pasa por todos los vértices, no por las aristas.
+
+Orden: cada ciudad se procesa una vez y, por cada vecino, se hace un buscar
+de O(n): O(n * m) en total. 
+
+Resultado: 
+
+  === Ejercicio 1 ===
+  Componentes conexas: 4
+  Tamaño de la más grande: 272
+  Ciudades fuera de ella:
+    Río Grande
+    Tolhuin
+    Ushuaia
+    Puerto Argentino
+    Puerto Darwin
+    Bahía Zorro
+    Martín García
+
+¿Tiene sentido mirando un mapa? Sí. El dataset solo tiene rutas terrestres:
+no hay ninguna que una la isla de Tierra del Fuego con el continente (por
+tierra se llega pasando por Chile o cruzando el estrecho en balsa), las islas
+del Atlántico Sur están separadas por mar, y Martín García es una isla del Río
+de la Plata sin ruta terrestre. 
+
+======================================================================
+2. CAMINO MÍNIMO DE TODOS CON TODOS
+======================================================================
+Algoritmo: Dijkstra desde cada ciudad, buscando la ciudad abierta más
+cercana con un recorrido lineal (sin heap ni priority_queue). Antes se arma
+una lista de adyacencia con índices (vec) y otra con los km de cada ruta
+(distancia), para no volver a traducir nombres dentro del Dijkstra.
+
+  - Armar las listas: O(n * m) por el buscar.
+
+  - Cada Dijkstra: n vueltas, cada una con un recorrido de n para elegir el
+    mínimo y la relajación de los vecinos: O(n^2 + m) = O(n^2).
+
+  - En total, desde las n ciudades: O(n^3).
+
+Dijkstra es válido porque todos los pesos son positivos (el mínimo es 2 km).
+
+¿Por qué BFS no alcanza? BFS minimiza la cantidad de aristas, no la suma de
+los km. Ejemplo mínimo: A-B 10 km, B-C 10 km, A-C 100 km. BFS elige A-C (1
+ruta, 100 km) y el camino mínimo es A-B-C (2 rutas, 20 km).
+
+Resultados:
+
+  === Ejercicio 2 ===
+  Buenos Aires - La Quiaca: 1943 km
+  Buenos Aires - Ushuaia: sin camino
+
+Pares sin camino: quedan con dist = INFINITO (1.000.000.000), y esa constante
+siempre se interpreta como "no hay camino" y nunca como una distancia (el
+main imprime "sin camino"). Dentro del Dijkstra no se suma nunca con
+INFINITO: las ciudades inalcanzables simplemente no se eligen (u == -1 corta
+el bucle).
+
+======================================================================
+3. TRIÁNGULOS
+======================================================================
+Algoritmo: para cada ciudad v se toman todos los pares de vecinos (a, b) y se
+pregunta con edge_exists(a, b) si también están conectados entre sí; cada par
+conectado cierra un triángulo {v, a, b}. Un mismo triángulo aparece tres veces
+(una por cada uno de sus vértices como "v"), por eso el contador se divide por
+3 al final. Así cada triángulo cuenta una sola vez, como pide el enunciado
+({A,B,C} y {B,C,A} son el mismo).
+
+Orden: para cada vértice, d(v)*(d(v)-1)/2 consultas a edge_exists, que es
+O(1) esperado (tabla de hash en Graph): O(suma de d(v)^2), que está acotado
+por O(m * grado_máximo). No usa memoria extra más que la copia de los vecinos de una
+ciudad (get_neighbors devuelve una copia): O(grado_máximo).
+
+Resultado: 
+
+  === Ejercicio 3 ===
+  Triángulos: 2281
+
+======================================================================
+4. DIÁMETRO CON PESOS
+======================================================================
+Se recorre la matriz dist del ejercicio 2 completa (todos los pares ordenados)
+y se guarda el mayor valor, usando ">" estricto, así que ante un empate gana
+el primer par que se encuentra. Orden: O(n^2).
+
+Resultado: 
+  === Ejercicio 4 ===
+  Diámetro: 4131 km, entre La Quiaca y Veintiocho de Noviembre
+
+Pares sin camino: se ignoran (se saltean los INFINITO). Si se los tomara como
+infinito, el diámetro sería infinito y no diría nada sobre el país. Con esta
+decisión el valor es el diámetro de la componente grande, porque las otras
+componentes tienen distancias internas de pocos cientos de km, mucho menores.
+Caso límite: si ningún par tuviera camino (grafo sin rutas), el código
+devuelve distancia 0 con la primera ciudad dos veces.
+
+======================================================================
+5. RANDOM WALKS
+======================================================================
+Parámetros: 10.000 walks de largo 100, generador mt19937 con semilla fija 42
+(la misma en las dos versiones).
+
+Decisiones tomadas por nosotros:
+
+  - "Largo 100" = 100 pasos. La ciudad de partida también cuenta como visita,
+    así que cada walk suma hasta 101 visitas.
+
+  - La ciudad de partida se elige al azar con igual probabilidad entre las 279
+    (por eso hay walks que arrancan en una componente chica y quedan ahí).
+
+  - Si el walk está en una ciudad sin vecinos (solo Martín García), termina en
+    ese momento; elegir un vecino de una lista vacía sería un error.
+
+  - Versión 1: vecino al azar con igual probabilidad (uniform_int_distribution).
+
+  - Versión 2: probabilidad proporcional a 1/km, con discrete_distribution.
+    Para cada ciudad se arma una vez la distribución con los pesos 1/km de
+    sus rutas, antes de empezar los walks.
+
+  - Las visitas se acumulan en un vector indexado por ciudad (más rápido que
+    un unordered_map por nombre) y se pasan al unordered_map recién al final.
+
+Resultados:
+  === Ejercicio 5 ===
+
+  Top 10 (vecino al azar):
+
+    1. Alta Gracia (5581)
+    2. Aguilares (5434)
+    3. General San Martín (Chaco) (5079)
+    4. Cutral Có (4912)
+    5. Mina Clavero (4854)
+    6. Concepción (4846)
+    7. Villa General Belgrano (4775)
+    8. Palpalá (4646)
+    9. La Paz (Entre Ríos) (4628)
+    10. Gobernador Gregores (4615)
+
+  Top 10 (probabilidad ~ 1/km):
+
+    1. Viedma (17855)
+    2. Carmen de Patagones (17692)
+    3. Cipolletti (8794)
+    4. Neuquén (8783)
+    5. Concepción (8163)
+    6. Aguilares (7807)
+    7. Palpalá (7787)
+    8. Villa Carlos Paz (7526)
+    9. Cosquín (7514)
+    10. San Salvador de Jujuy (7342)
+
+  Top 10 por grado:
+
+    1. Alta Gracia (15)
+    2. Aguilares (15)
+    3. Mina Clavero (13)
+    4. Villa General Belgrano (13)
+    5. General San Martín (Chaco) (13)
+    6. Concepción (13)
+    7. Palpalá (13)
+    8. San Pedro de Jujuy (13)
+    9. Libertador General San Martín (13)
+    10. Purmamarca (13)
+
+¿Qué observamos y por qué?
+  Coinciden 7 de los 10 primeros, y las diez ciudades del top por walks tienen
+  grado 12 o más (ocho de ellas grado >= 13; La Paz y Gobernador Gregores
+  tienen 12). La razón es que en un grafo no dirigido y conexo, la fracción
+  de tiempo que un random walk pasa en un vértice tiende a ser proporcional a
+  su grado, d(v) / 2m. Entonces contar visitas es, casi, contar rutas. Las
+  diferencias con el ranking por grado se explican por el ruido de una muestra
+  finita (10.000 walks, de largo finito y con partida uniforme) y por los
+  empates: hay muchas ciudades de grado 12 y 13 separadas por pocas visitas.
+
+¿Cambia el resultado con probabilidad ~ 1/km? Sí, mucho. Viedma y 
+  Carmen de Patagones duplican al tercero: la ruta
+  entre ellas mide 2 km, contra 200-400 km del resto de sus rutas, así que un
+  caminante que llega a una de las dos casi siempre vuelve a la otra y rebota
+  entre ambas muchas veces. Lo mismo ocurre, en menor medida, con Neuquén y
+  Cipolletti (7 km entre sí). Con este criterio ya no importa solo cuántas
+  rutas tiene una ciudad sino cuánto "peso" (suma de 1/km) concentran.
+  Nota: estos resultados dependen de la semilla; con otra el orden entre
+  ciudades con visitas parecidas puede cambiar.
+
+======================================================================
+6. ANÁLISIS LIBRE: cercania CENTRALITY (WASSERMAN-FAUST)
+======================================================================
+Pregunta: ¿la ciudad más central según los random walks es también la más
+"cercana" a todas las demás?
+
+Definición. La cercania del enunciado (inversa del promedio de las distancias
+mínimas a las demás ciudades de su componente) tiene un problema en este
+grafo, que no es conexo: las ciudades de las componentes chicas (por ejemplo
+Puerto Darwin, que solo alcanza a 2 ciudades, a 92 km de promedio) parecerían
+más centrales que Venado Tuerto (877 km de promedio), lo cual no tiene sentido.
+Por eso usamos la variante de Wasserman-Faust:
+
+      C(v) = (r / (n-1)) * (r / S)
+
+con r = cantidad de ciudades alcanzables desde v y S = suma de las distancias
+mínimas a ellas. El segundo factor, r / S, es la inversa del promedio dentro
+de la componente (la definición del enunciado); el primero, r / (n-1),
+penaliza a las ciudades que alcanzan a pocas. Dentro de la componente grande
+todas tienen el mismo r, así que ahí el ranking coincide exactamente con el
+de la definición simple; la ventaja es que las 279 ciudades quedan rankeadas
+(las de componentes chicas, al fondo; Martín García, que no alcanza a nadie,
+vale 0 y no se divide por cero).
+
+Implementación: analisisLibre solo recibe el grafo, así que vuelve a llamar a
+distanciasTodosConTodos (se recalcula el Dijkstra completo) y suma,
+por ciudad, la cantidad de ciudades alcanzables y la suma de distancias
+(ignorando los INFINITO y la propia ciudad). Para ordenar sin <algorithm> ni
+decimales, las fracciones se comparan multiplicando en cruz con long long:
+r^2 / S de una ciudad contra la de otra (el factor 1/(n-1) es común y no
+cambia el orden). Una funcion ayuda elige top k buscando el máximo k veces.
+Orden: O(n^3) del Dijkstra + O(n^2) para recorrer la matriz + O(k * n) para
+cada ranking.
+Después vuelve a correr randomWalks(g, 10000, 100) (misma semilla, mismos
+resultados que en el ejercicio 5) y cuenta cuántas de las 10 ciudades más
+centrales por cercania están entre las 10 más visitadas.
+
+Resultados:
+
+  === Ejercicio 6 ===
+  cercania (Wasserman-Faust) sobre las 279 ciudades
+  Mas centrales:
+    1. Venado Tuerto (alcanza 271 ciudades, promedio 877 km, cercania 0.0011112)
+    2. Laboulaye (alcanza 271 ciudades, promedio 881 km, cercania 0.00110617)
+    3. Marcos Juárez (alcanza 271 ciudades, promedio 882 km, cercania 0.00110473)
+    4. Cañada de Gómez (alcanza 271 ciudades, promedio 883 km, cercania 0.00110396)
+    5. Firmat (alcanza 271 ciudades, promedio 883 km, cercania 0.00110341)
+    6. Rufino (alcanza 271 ciudades, promedio 885 km, cercania 0.00110119)
+    7. Casilda (alcanza 271 ciudades, promedio 885 km, cercania 0.00110102)
+    8. Bell Ville (alcanza 271 ciudades, promedio 885 km, cercania 0.00110091)
+    9. Río Tercero (alcanza 271 ciudades, promedio 887 km, cercania 0.00109798)
+    10. Villa María (alcanza 271 ciudades, promedio 888 km, cercania 0.00109732)
+  Menos centrales:
+    1. Martín García (alcanza 0 ciudades, cercania 0)
+    2. Bahía Zorro (alcanza 2 ciudades, promedio 139 km, cercania 5.17572e-05)
+    3. Puerto Argentino (alcanza 2 ciudades, promedio 138 km, cercania 5.1944e-05)
+    4. Río Grande (alcanza 2 ciudades, promedio 123 km, cercania 5.8253e-05)
+    5. Ushuaia (alcanza 2 ciudades, promedio 118 km, cercania 6.07109e-05)
+    6. Tolhuin (alcanza 2 ciudades, promedio 99 km, cercania 7.26691e-05)
+    7. Puerto Darwin (alcanza 2 ciudades, promedio 92 km, cercania 7.77756e-05)
+    8. Veintiocho de Noviembre (alcanza 271 ciudades, promedio 2653 km, cercania 0.000367337)
+    9. Río Turbio (alcanza 271 ciudades, promedio 2650 km, cercania 0.00036779)
+    10. Río Gallegos (alcanza 271 ciudades, promedio 2590 km, cercania 0.000376301)
+
+Coinciden con el top 10 de random walks: 0 de 10
+Interpretación: son dos ideas distintas de "central". La cercania es global:
+mide qué ciudad minimiza la distancia promedio al resto del país, o sea, el
+centro geográfico. El random walk con pesos iguales mide algo local: cuántas
+rutas llegan a cada ciudad, y las ciudades con más rutas (Alta Gracia,
+Aguilares, Palpalá) están en zonas densas de la red (sierras de Córdoba,
+Noroeste), no en el centro geográfico del país. Limitación: la comparación se
+hizo con una sola semilla y solo con el top 10; no medimos una correlación
+sobre todo el ranking.
+
+======================================================================
+7. LIMITACIONES Y CASOS PARTICULARES
+======================================================================
+- Las distancias son aproximadas (línea recta con recargo).
+- El grafo solo tiene rutas terrestres: por eso hay 4 componentes y algunas
+  distancias son "sin camino".
+- Los random walks dependen de la semilla y de decisiones nuestras (largo,
+  partida, ciudad sin vecinos); se fijó la semilla para poder reproducirlos.
+- El Dijkstra es O(n^3) y el BFS O(n*m) por la traducción nombre -> índice;
+  con estructuras auxiliares (heap, un mapa nombre -> índice) serían más
+  rápidos, aunque con 279 ciudades no se nota (el programa entero tarda
+  alrededor de 1 segundo).
+- Los empates en los rankings (top 10 por grado, entre ciudades de visitas
+  parecidas) se resuelven por el orden de aparición en el archivo.

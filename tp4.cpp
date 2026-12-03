@@ -329,9 +329,76 @@ static void imprimirTop(const vector<string>& nombres, const vector<int>& valore
 //                   EJERCICIO 6: ANÁLISIS LIBRE
 // ================================================================
 
+vector<int> topKFraccion(vector<long long>& num, vector<long long>& den, int k, bool mayor) {
+    int n = (int)num.size();
+    vector<bool> usado(n, false);
+    vector<int> res;
+    for (int t = 0; t < k; t++) {
+        int m = -1;
+        for (int i = 0; i < n; i++) {
+            if (usado[i]) continue;
+            if (m == -1) { m = i; continue; }
+            long long izq = num[i] * den[m], der = num[m] * den[i];
+            if (mayor ? izq > der : izq < der) m = i;
+        }
+        if (m == -1) break;
+        usado[m] = true;
+        res.push_back(m);
+    }
+    return res;
+}
+
+void imprimircercania(const vector<int>& idx, vector<string>& c, const vector<int>& alc, const vector<long long>& suma, int n) {
+    for (int t = 0; t < (int)idx.size(); t++) {
+        int i = idx[t];
+        double cl = alc[i] == 0 ? 0.0
+                    : ((double)alc[i] / (n - 1)) * ((double)alc[i] / (double)suma[i]);
+        cout << "  " << t + 1 << ". " << c[i] << " (alcanza " << alc[i] << " ciudades";
+        if (alc[i] > 0) cout << ", promedio " << suma[i] / alc[i] << " km";
+        cout << ", cercania " << cl << ")\n";
+    }
+}
+
 void analisisLibre(const GrafoCiudades& g) {
     // TODO: implementar
-    return;
+    vector<string> c = g.get_vertices();
+    int n = (int)c.size();
+    if (n < 2) return;
+    vector<vector<int>> dist = distanciasTodosConTodos(g);
+
+    vector<int> alc(n, 0);
+    vector<long long> suma(n, 0);
+    for (int i = 0; i < n; i++) {
+        for (int j = 0; j < n; j++) {
+            if (i == j || dist[i][j] == INFINITO) continue;
+            alc[i]++;
+            suma[i] += dist[i][j];
+        }
+    }
+    // C(i) = num[i] / (den[i] * (n-1)); el (n-1) es común y no cambia el orden.
+    vector<long long> num(n), den(n);
+    for (int i = 0; i < n; i++) {
+        num[i] = alc[i] == 0 ? 0 : (long long)alc[i] * alc[i];
+        den[i] = alc[i] == 0 ? 1 : suma[i];
+    }
+
+    cout << "cercania (Wasserman-Faust) sobre las " << n << " ciudades\n";
+    cout << "Mas centrales:\n";
+    vector<int> centrales = topKFraccion(num, den, 10, true);
+    imprimircercania(centrales, c, alc, suma, n);
+    cout << "Menos centrales:\n";
+    imprimircercania(topKFraccion(num, den, 10, false), c, alc, suma, n);
+
+    Visitas vis = randomWalks(g, 10000, 100);
+    vector<long long> v(n), uno(n, 1);
+    for (int i = 0; i < n; i++) v[i] = vis[c[i]];
+    vector<int> rw = topKFraccion(v, uno, 10, true);
+    int coinciden = 0;
+    for (int x : centrales)
+        for (int y : rw)
+            if (x == y) coinciden++;
+    cout << "Coinciden con el top 10 de random walks: " << coinciden << " de 10\n";
+
 }
 
 // ================================================================
@@ -351,6 +418,15 @@ int main(int argc, char* argv[]) {
     vector<vector<string>> componentes = componentesConexas(g);
     cout << "Componentes conexas: " << componentes.size() << "\n";
     // TODO: tamaño de la más grande y ciudades que quedan fuera de ella
+    size_t iMax = 0;
+    for (size_t i = 1; i < componentes.size(); i++)
+        if (componentes[i].size() > componentes[iMax].size()) iMax = i;
+    cout << "Tamaño de la más grande: " << componentes[iMax].size() << "\n";
+    cout << "Ciudades fuera de ella:\n";
+    for (size_t i = 0; i < componentes.size(); i++) {
+        if (i == iMax) continue;
+        for (const string& c : componentes[i]) cout << "  " << c << "\n";
+}
 
     cout << "\n=== Ejercicio 2 ===\n";
     vector<vector<int>> dist = distanciasTodosConTodos(g);
